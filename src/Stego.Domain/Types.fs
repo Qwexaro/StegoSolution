@@ -18,7 +18,6 @@
 /// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 /// SOFTWARE.
 
-
 namespace Stego.Domain
 
 open System
@@ -27,6 +26,10 @@ type CarrierKind =
     | Png
     | Bmp
     | WavPcm
+
+type CryptoAlgorithm =
+    | AesGcm
+    | Kuznyechik
 
 type StegoError =
     | CarrierTooSmall of capacity: int64 * required: int64
@@ -39,43 +42,41 @@ type StegoError =
 [<Flags>]
 type PacketFlags =
     | None = 0uy
-    | EncryptedAesGcm = 1uy // Bit 0
-    | Compressed = 2uy      // Bit 1
+    | EncryptedAesGcm = 1uy
+    | Compressed = 2uy
+    | EncryptedKuznyechik = 4uy
 
-type PacketHeader = {
-    
-    Magic: uint16          // 0x5354 ("ST")
-    
-    Version: byte          // 0x01
-    
-    Flags: PacketFlags
-    
-    PayloadLength: uint32  // Little-Endian
+type PacketHeader =
+    {
+        Magic: uint16
+        Version: byte
+        Flags: PacketFlags
+        PayloadLength: uint32
+    }
 
-}
-
-type CarrierSamples = {
-
-    Kind: CarrierKind
-
-    ModifiableBytes: byte[]
-    
-    RebuildCarrier: byte[] -> Result<byte[], StegoError>
-
-}
+type CarrierSamples =
+    {
+        Kind: CarrierKind
+        ModifiableBytes: byte[]
+        RebuildCarrier: byte[] -> Result<byte[], StegoError>
+    }
 
 type ICarrierCodec =
-    abstract member CanHandle : fileExtension: string -> bool
-    abstract member Decode : rawBytes: byte[] -> Result<CarrierSamples, StegoError>
+    abstract member CanHandle: fileExtension: string -> bool
+    abstract member Decode: rawBytes: byte[] -> Result<CarrierSamples, StegoError>
 
 type ICryptoService =
-    abstract member Encrypt : plaintext: byte[] -> password: string -> aad: byte[] -> Result<byte[] * byte[], StegoError>
-    abstract member Decrypt : ciphertext: byte[] -> password: string -> aad: byte[] -> authTag: byte[] -> Result<byte[], StegoError>
+    abstract member Encrypt:
+        algorithm: CryptoAlgorithm ->
+        plaintext: byte[] ->
+        password: string ->
+        aad: byte[] ->
+            Result<byte[] * byte[], StegoError>
 
-type StegoService = {
-
-    Embed: carrier: byte[] -> ext: string -> payload: byte[] -> password: string option -> seed: int option -> Result<byte[], StegoError>
-    
-    Extract: carrier: byte[] -> ext: string -> password: string option -> seed: int option -> Result<byte[], StegoError>
-
-}
+    abstract member Decrypt:
+        algorithm: CryptoAlgorithm ->
+        ciphertext: byte[] ->
+        password: string ->
+        aad: byte[] ->
+        authTag: byte[] ->
+            Result<byte[], StegoError>
